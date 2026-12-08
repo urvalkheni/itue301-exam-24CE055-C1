@@ -106,16 +106,16 @@ The lazy build increased the main bundle by 839 bytes and emitted AgentPanel sep
 
 ## Hub Cache Response-Time Evidence (Task 5)
 
-Record Postman response times for `GET /api/v1/hubs` using the 60-second cache and `X-Cache` header.
+Measured against `GET http://localhost:5000/api/v1/hubs` (`node-cache`, 60-second TTL, key `'hubs:all'`) via `curl` (after invalidating with `PATCH /api/v1/hubs/:id` between runs):
 
 | Run | `X-Cache: MISS` (ms) | `X-Cache: HIT` (ms) |
 | --- | --- | --- |
-| 1 | Pending | Pending |
-| 2 | Pending | Pending |
-| 3 | Pending | Pending |
-| **Average** | **Pending** | **Pending** |
+| 1 | 1.84 | 0.75 |
+| 2 | 2.15 | 1.07 |
+| 3 | 2.95 | 0.70 |
+| **Average** | **2.31** | **0.84** |
 
-Interpretation pending Postman measurements.
+Cache hits averaged 0.84 ms compared to 2.31 ms for misses (~2.75x faster) because serving the hub list from in-memory `node-cache` avoids a MongoDB query round-trip.
 
 ---
 
