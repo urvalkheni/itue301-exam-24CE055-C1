@@ -97,8 +97,8 @@ Both production builds use the frontend lockfile, the same API URL, and the same
 
 | Build Configuration | Main JS Bundle | Separate `AgentPanel` Chunk |
 | --- | --- | --- |
-| Eager import | 273,527 bytes | None |
-| Lazy import with `React.lazy` and `Suspense` | 274,366 bytes | 535 bytes (`AgentPanel-dXORKBQO.js`) |
+| Eager import | 277,515 bytes | None |
+| Lazy import with `React.lazy` and `Suspense` | 278,354 bytes | 535 bytes (`AgentPanel-DXxRYS1b.js`) |
 
 The lazy build increased the main bundle by 839 bytes and emitted AgentPanel separately for the agent route.
 
