@@ -5,7 +5,7 @@
 
 ## Prerequisites
 - Base branch: `main` (existing initial commit).
-- Preserve `Set - A.pdf`, `REQUIRED_FROM_YOU.md`, and `code_help/`. Copy the assignment text from root `README.md` into `code_help/Set-A-brief.md`.
+- Preserve the [exam PDF](../Set%20-%20A.pdf), [submission notes](../submission-notes.md), and [implementation plan](../code_help/README.md). The original assignment text is available as a [searchable transcript](../code_help/Set-A-brief.md).
 
 ## Implementation Instructions
 1. Create `.gitignore` ignoring `node_modules/`, `.env`, `.env.*` (except `!.env.example`), `dist/`, `build/`, and logs.

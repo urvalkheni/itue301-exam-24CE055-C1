@@ -3,7 +3,7 @@
 **Course:** ITUE301: Advanced Web Development Frameworks (Set A)  
 **Roll Number:** 24CE055 | **Batch:** C1  
 **Repository:** `https://github.com/urvalkheni/itue301-exam-24CE055-C1`  
-*(Original exam brief preserved at [`code_help/Set-A-brief.md`](code_help/Set-A-brief.md).)*
+[Set A exam brief (PDF)](docs/Set%20-%20A.pdf) · [Searchable transcript](docs/code_help/Set-A-brief.md) · [Implementation phases](docs/work_Tree/README.md)
 
 ---
 
@@ -11,71 +11,62 @@
 
 - **Frontend:** React (Vite) + React Router (`react-router-dom`)
 - **Backend:** Express.js + Mongoose (`Customer`, `Hub`, `Parcel`)
-- **Auth & Utilities:** `jsonwebtoken` (1h JWT), `bcryptjs`, `node-cache` (60s TTL), Node.js `events` (`EventEmitter`)
+- **Auth & Utilities:** `jsonwebtoken` (1h JWT), `bcrypt`, `node-cache` (60s TTL), Node.js `events` (`EventEmitter`)
 
 ---
 
-## Environment Setup
+## Local Setup
 
-### 1. Backend (`backend/.env`)
+The setup was verified with Node.js 24 and npm 11. Start a local MongoDB instance at `127.0.0.1:27017` or use the connection string for your Atlas database.
 
-Copy `backend/.env.example` to `backend/.env` and set your values (never commit `backend/.env`):
+### Backend
 
-```env
-MONGO_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/swiftparcel_24ce055?retryWrites=true&w=majority
-JWT_SECRET=<strong-random-secret>
-PORT=5000
-```
-
-### 2. Frontend (`frontend/.env`)
-
-Copy `frontend/.env.example` to `frontend/.env` (optional; defaults to `http://localhost:5000/api/v1`):
-
-```env
-VITE_API_URL=http://localhost:5000/api/v1
-```
-
----
-
-## MongoDB & Demo Account Setup
-
-1. Ensure local MongoDB (`mongod` on `mongodb://127.0.0.1:27017/swiftparcel_24ce055`) or MongoDB Atlas is running and `MONGO_URI` is configured in `backend/.env`.
-2. Install backend dependencies and seed the three fictional hubs (including one closed hub `SwiftParcel Surat South` with `isOperational: false`):
-   ```bash
-   cd backend
-   npm install
-   npm run seed
-   ```
-3. Register a customer via `POST /api/v1/auth/register` (or the UI). Public registration always assigns `role: 'customer'`.
-4. To create a demo delivery agent, promote a registered account directly in MongoDB Compass/Atlas or `mongosh`:
-   ```js
-   db.Customer.updateOne({ email: "agent@swiftparcel.demo" }, { $set: { role: "agent" } })
-   ```
-
----
-
-## Running the Application
-
-### Backend (`backend/`)
-
-Supports both `node server.js` and `npm start`:
+From the repository root, install the backend from its lockfile and create the local environment file if needed.
 
 ```bash
 cd backend
-npm install
-npm start
-# or: node server.js
+npm ci
+cp -n .env.example .env
 ```
 
-### Frontend (`frontend/`)
+In `backend/.env`, set `MONGO_URI=mongodb://127.0.0.1:27017/swiftparcel_24ce055`, replace the `JWT_SECRET` placeholder with a long random value generated locally, and set `PORT=5000`. Keep the real `.env` local.
+
+From `backend/`, seed the three fictional hubs, including the closed SwiftParcel Surat South hub, then start the server.
+
+```bash
+npm run seed
+npm start
+```
+
+You can also start the backend with `node server.js` from `backend/`. Check `http://localhost:5000/api/v1/health` after startup. Each seed run reapplies the seed hubs' default operational states.
+
+### Frontend
+
+In a second terminal, from the repository root, install the frontend from its lockfile. Keep `VITE_API_URL=http://localhost:5000/api/v1` in `frontend/.env` for the default backend port. The client appends resource paths such as `/hubs` to that URL.
 
 ```bash
 cd frontend
-npm install
+npm ci
+cp -n .env.example .env
 npm run dev
-# Production build & preview:
+```
+
+Open `http://localhost:5173`. For the production preview, run these commands from `frontend/` and open `http://localhost:4173`.
+
+```bash
 npm run build
 npm run preview
+```
+
+### Demo accounts
+
+Register a customer in the UI or through `POST /api/v1/auth/register`. Public registration always assigns the customer role. To set up an agent, register a second fictional account, select the project database in Compass or `mongosh`, and update that account's role. Sign in again after the update to receive an agent JWT.
+
+```js
+db.Customer.updateOne(
+  { email: "agent@swiftparcel.demo" },
+  { $set: { role: "agent" } }
+)
 ```
 
 ---
@@ -95,49 +86,48 @@ npm run preview
 
 ### Richardson Maturity Model (Task 3)
 
-This API reaches **Richardson Maturity Model Level 2** because it exposes distinct resource URIs (`/api/v1/hubs`, `/api/v1/parcels`) and uses standard HTTP verbs (`GET`, `POST`, `PATCH`) with meaningful status codes (`200`, `201`, `400`, `401`, `403`, `404`, `409`). It does not reach Level 3 because responses return JSON data without HATEOAS hypermedia links.
+The API reaches **Richardson Maturity Model Level 2** through resource URLs, HTTP methods, and status codes that describe each outcome.\
+Clients use the documented URLs because the JSON responses contain no hypermedia controls.
 
 ---
 
 ## Bundle Size Measurement (Task 2)
 
-Measured with `npm --prefix frontend run build` (`vite build`, production mode):
+Both production builds use the frontend lockfile, the same API URL, and the same source apart from the AgentPanel import and its Suspense wrapper. Sizes are raw JavaScript file bytes.
 
 | Build Configuration | Main JS Bundle | Separate `AgentPanel` Chunk |
 | --- | --- | --- |
-| Eager import (`import AgentPanel from './pages/AgentPanel.jsx'`) | `273.53 kB` (`86.77 kB` gzip) | None |
-| Lazy import (`React.lazy` + `Suspense`) | `274.37 kB` (`87.14 kB` gzip) | `0.54 kB` (`0.35 kB` gzip) (`AgentPanel-dXORKBQO.js`) |
+| Eager import | 273,527 bytes | None |
+| Lazy import with `React.lazy` and `Suspense` | 274,366 bytes | 535 bytes (`AgentPanel-dXORKBQO.js`) |
+
+The lazy build increased the main bundle by 839 bytes and emitted AgentPanel separately for the agent route.
 
 ---
 
 ## Hub Cache Response-Time Evidence (Task 5)
 
-Measured in Postman for `GET /api/v1/hubs` (`node-cache`, 60-second TTL, key `'hubs:all'`):
+Record Postman response times for `GET /api/v1/hubs` using the 60-second cache and `X-Cache` header.
 
 | Run | `X-Cache: MISS` (ms) | `X-Cache: HIT` (ms) |
 | --- | --- | --- |
-| 1 | Pending Postman capture | Pending Postman capture |
-| 2 | Pending Postman capture | Pending Postman capture |
-| 3 | Pending Postman capture | Pending Postman capture |
+| 1 | Pending | Pending |
+| 2 | Pending | Pending |
+| 3 | Pending | Pending |
 | **Average** | **Pending** | **Pending** |
 
-**Interpretation:** *Pending live Postman timings — expected `HIT` responses to be substantially faster than `MISS` responses because serving from in-memory `node-cache` avoids a MongoDB network round-trip and query.*
+Interpretation pending Postman measurements.
 
 ---
 
 ## Scaling Analysis (Task 5)
 
-If SwiftParcel runs 3 backend instances behind a load balancer, each instance holds its own isolated `node-cache` in RAM, so toggling a hub on Instance A leaves stale hub data in Instances B and C until their 60s TTL expires. Likewise, an in-process `EventEmitter` only notifies listeners inside the same Node process and loses pending `parcel-booked` work if that instance restarts. To keep API instances stateless, replace `node-cache` with a shared Redis cache and replace `EventEmitter` with a durable message queue (such as BullMQ/Redis or RabbitMQ) consumed by background workers.
+Across three backend instances, each `node-cache` has its own copy, so a hub toggle can leave the other two instances serving stale data.\
+An in-process `EventEmitter` reaches only its own process, and a restart can lose pending notification work.\
+Use a shared Redis cache for hub data and a durable queue consumed by notification workers.\
+API instances can then serve requests without owning cache state or pending notification work.
 
 ---
 
-## Report & Submission Checklist (`24CE055_SetA_Report.pdf`)
+## Final Submission
 
-- [ ] `MyParcelsPage` showing `ParcelCard`s with status badges and status filter
-- [ ] Postman showing `POST /api/v1/parcels` returning `201`
-- [ ] Postman showing a Task 4 `400` (`ValidationError` / `CastError` / closed hub) or `409` (duplicate key) error
-- [x] `npm run build` output showing separate `AgentPanel` chunk
-- [ ] DevTools Network tab (Slow 3G, cache disabled) showing `AgentPanel` chunk downloads only when `/agent` is opened
-- [ ] Postman headers showing `X-Cache: MISS` then `X-Cache: HIT`
-- [ ] Console log showing `POST /api/v1/parcels` `201` logged before `[NOTIFY] done`
-- [ ] MongoDB Compass / Atlas showing a saved `Parcel` document
+Use the [evidence checklist](docs/code_help/README-evidence.md) to assemble `24CE055_SetA_Report.pdf`. The [submission notes](docs/submission-notes.md) list the items needed for the faculty form.
