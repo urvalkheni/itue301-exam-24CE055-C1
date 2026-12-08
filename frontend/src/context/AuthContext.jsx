@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useState } from 'react';
 
 const AuthContext = createContext(null);
 const STORAGE_KEY = 'swiftparcel_auth';
@@ -28,11 +28,11 @@ export function AuthProvider({ children }) {
     );
   }
 
-  function logout() {
+  const logout = useCallback(() => {
     setCustomer(null);
     setToken(null);
     localStorage.removeItem(STORAGE_KEY);
-  }
+  }, []);
 
   return (
     <AuthContext.Provider value={{ customer, token, role, login, logout }}>

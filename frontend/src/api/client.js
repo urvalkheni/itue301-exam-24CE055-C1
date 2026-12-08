@@ -1,6 +1,6 @@
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
+const BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1').replace(/\/+$/, '');
 
-export async function apiRequest(path, { method = 'GET', body, token } = {}) {
+export async function apiRequest(path, { method = 'GET', body, token, signal } = {}) {
   const headers = {};
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
@@ -12,6 +12,7 @@ export async function apiRequest(path, { method = 'GET', body, token } = {}) {
   const response = await fetch(`${BASE_URL}${path}`, {
     method,
     headers,
+    signal,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 

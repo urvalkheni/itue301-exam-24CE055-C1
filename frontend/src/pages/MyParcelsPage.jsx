@@ -1,50 +1,68 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client.js';
 import ParcelCard from '../components/ParcelCard.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const STATUS_OPTIONS = ['All', 'booked', 'in-transit', 'out-for-delivery', 'delivered', 'cancelled'];
+const REFRESH_INTERVAL_MS = 15000;
 
 export default function MyParcelsPage() {
   const [parcels, setParcels] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [lastUpdated, setLastUpdated] = useState('');
+  const inFlightRef = useRef(false);
   const { token, logout } = useAuth();
   const navigate = useNavigate();
 
-  useEffect(() => {
-    let active = true;
+  const fetchMyParcels = useCallback(
+    async ({ background = false } = {}) => {
+      if (!token || inFlightRef.current) return;
+      inFlightRef.current = true;
 
-    async function fetchMyParcels() {
-      setLoading(true);
+      if (background) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
       setError('');
+
       try {
         const data = await apiRequest('/parcels/my', { token });
-        if (active) {
-          setParcels(data.parcels || []);
-        }
+        setParcels(data.parcels || []);
+        setLastUpdated(new Date().toLocaleTimeString());
       } catch (err) {
-        if (!active) return;
         if (err.status === 401) {
           logout();
-          navigate('/');
+          navigate('/', { replace: true });
           return;
         }
         setError('Unable to load your parcels. Please try again.');
       } finally {
-        if (active) {
-          setLoading(false);
-        }
+        inFlightRef.current = false;
+        setLoading(false);
+        setRefreshing(false);
       }
-    }
+    },
+    [token, logout, navigate]
+  );
 
+  useEffect(() => {
     fetchMyParcels();
+
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchMyParcels({ background: true });
+      }
+    }, REFRESH_INTERVAL_MS);
+
     return () => {
-      active = false;
+      clearInterval(intervalId);
     };
-  }, [token, logout, navigate]);
+  }, [fetchMyParcels]);
 
   async function handleCancel(trackingId) {
     const target = parcels.find((p) => p.trackingId === trackingId);
@@ -61,7 +79,7 @@ export default function MyParcelsPage() {
     } catch (err) {
       if (err.status === 401) {
         logout();
-        navigate('/');
+        navigate('/', { replace: true });
         return;
       }
       setError(err.message || 'Unable to cancel parcel.');
@@ -76,21 +94,41 @@ export default function MyParcelsPage() {
   return (
     <section>
       <div className="page-header">
-        <h1>My Parcels</h1>
-        <label className="filter-control">
-          Status:
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-            {STATUS_OPTIONS.map((status) => (
-              <option key={status} value={status}>
-                {status}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div>
+          <h1>My Parcels</h1>
+          <p className="muted live-note">
+            Live status updates{lastUpdated ? ` · Updated ${lastUpdated}` : ''}
+          </p>
+        </div>
+
+        <div className="header-controls">
+          <label className="filter-control">
+            Status:
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              {STATUS_OPTIONS.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="btn-outline"
+            onClick={() => fetchMyParcels({ background: true })}
+            disabled={loading || refreshing}
+          >
+            {refreshing ? 'Refreshing…' : 'Refresh'}
+          </button>
+        </div>
       </div>
 
       {loading && <p className="muted">Loading your parcels…</p>}
-      {!loading && error && <p className="error-text">{error}</p>}
+      {!loading && error && (
+        <p className="error-text" role="alert">
+          {error}
+        </p>
+      )}
 
       {!loading && !error && filteredParcels.length === 0 && (
         <p className="muted">No parcels match the selected filter.</p>

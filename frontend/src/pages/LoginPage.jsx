@@ -1,135 +1,132 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export default function LoginPage() {
-  const [mode, setMode] = useState('login');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [phone, setPhone] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
+  const [registering, setRegistering] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState(null);
+  const submitting = useRef(false);
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  async function handleSubmit(e) {
-    e.preventDefault();
-    setMessage('');
-    setLoading(true);
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (submitting.current) return;
+
+    const { name, email, password, phone } = event.currentTarget.elements;
+    const invalid = [
+      registering && !name.value.trim() && [name, 'Enter your name.'],
+      !email.value.trim() && [email, 'Enter your registered email address.'],
+      email.validity.typeMismatch && [email, 'Enter a valid email address.'],
+      !password.value && [password, 'Enter your password.'],
+      registering && password.value.length < 6 && [password, 'Use at least 6 characters for your password.'],
+    ].find(Boolean);
+
+    if (invalid) {
+      const [field, message] = invalid;
+      setError({ field: field.name, message });
+      field.focus();
+      return;
+    }
+
+    const credentials = { email: email.value.trim(), password: password.value };
+    submitting.current = true;
+    setPending(true);
+    setError(null);
 
     try {
-      if (mode === 'register') {
+      if (registering) {
         await apiRequest('/auth/register', {
           method: 'POST',
-          body: { name, email, password, phone },
+          body: { ...credentials, name: name.value.trim(), phone: phone.value.trim() },
+          signal: AbortSignal.timeout(10000),
         });
+        setRegistering(false);
       }
 
       const data = await apiRequest('/auth/login', {
         method: 'POST',
-        body: { email, password },
+        body: credentials,
+        signal: AbortSignal.timeout(10000),
       });
 
+      if (!data?.customer || !data.token) {
+        throw new Error('The SwiftParcel API returned an unexpected response. Check the API URL.');
+      }
       login(data.customer, data.token);
-      navigate(data.customer.role === 'agent' ? '/agent' : '/my-parcels');
+      navigate(data.customer.role === 'agent' ? '/agent' : '/my-parcels', { replace: true });
     } catch (err) {
-      setMessage(err.message || 'Authentication failed');
+      const apiUnavailable = err instanceof TypeError || err.name === 'TimeoutError';
+      setError({
+        message: apiUnavailable
+          ? 'Could not reach the SwiftParcel API. Check that the backend is running and try again.'
+          : err.message || 'Authentication failed. Please try again.',
+      });
     } finally {
-      setLoading(false);
+      submitting.current = false;
+      setPending(false);
     }
   }
 
+  const fieldError = (field) => error?.field === field ? {
+    'aria-invalid': true,
+    'aria-errormessage': 'auth-error',
+  } : {};
+
   return (
-    <section className="card auth-card">
-      <h1>{mode === 'login' ? 'Sign In to SwiftParcel' : 'Create Customer Account'}</h1>
-      <p className="muted">
-        {mode === 'login'
-          ? 'Book parcels and track your deliveries in real time.'
-          : 'Register as a SwiftParcel customer.'}
-      </p>
+    <section className="card auth-card" aria-labelledby="auth-title">
+      <h1 id="auth-title">{registering ? 'Create Customer Account' : 'Sign In to SwiftParcel'}</h1>
+      <p className="muted">{registering ? 'Register to book and track parcels.' : 'Use the email and password you registered with.'}</p>
 
-      <form onSubmit={handleSubmit} className="form-stack">
-        {mode === 'register' && (
-          <>
-            <label>
-              Full Name
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                placeholder="Aarav Patel"
-              />
-            </label>
-            <label>
-              Phone
-              <input
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="9876543210"
-              />
-            </label>
-          </>
-        )}
-
-        <label>
-          Email
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            placeholder="customer@example.com"
-          />
-        </label>
-
-        <label>
-          Password
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            minLength={6}
-            placeholder="Minimum 6 characters"
-          />
-        </label>
-
-        {message && <p className="error-text">{message}</p>}
-
-        <button type="submit" className="btn-primary" disabled={loading}>
-          {loading ? 'Please wait…' : mode === 'login' ? 'Login' : 'Register'}
+      <form onSubmit={handleSubmit} className="form-stack" noValidate aria-busy={pending}>
+        {error && <p id="auth-error" className="error-text" role="alert">{error.message}</p>}
+        <fieldset className="form-fields" disabled={pending}>
+          {registering && (
+            <>
+              <label>
+                Full Name
+                <input name="name" autoComplete="name" required {...fieldError('name')} />
+              </label>
+              <label>
+                Phone (optional)
+                <input name="phone" type="tel" autoComplete="tel" />
+              </label>
+            </>
+          )}
+          <label>
+            Email
+            <input name="email" type="email" autoComplete="username" required {...fieldError('email')} />
+          </label>
+          <label>
+            Password
+            <input
+              name="password"
+              type="password"
+              autoComplete={registering ? 'new-password' : 'current-password'}
+              required
+              minLength={registering ? 6 : undefined}
+              {...fieldError('password')}
+            />
+          </label>
+        </fieldset>
+        <button type="submit" className="btn-primary" disabled={pending}>
+          {pending ? 'Please wait…' : registering ? 'Register' : 'Login'}
         </button>
       </form>
 
-      <div className="auth-switch">
-        {mode === 'login' ? (
-          <button
-            type="button"
-            className="btn-link"
-            onClick={() => {
-              setMode('register');
-              setMessage('');
-            }}
-          >
-            New customer? Create an account
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="btn-link"
-            onClick={() => {
-              setMode('login');
-              setMessage('');
-            }}
-          >
-            Already have an account? Sign in
-          </button>
-        )}
-      </div>
+      <button
+        type="button"
+        className="btn-link auth-switch"
+        disabled={pending}
+        onClick={() => {
+          setRegistering(!registering);
+          setError(null);
+        }}
+      >
+        {registering ? 'Already have an account? Sign in' : 'New customer? Create an account'}
+      </button>
     </section>
   );
 }

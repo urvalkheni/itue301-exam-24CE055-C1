@@ -20,16 +20,16 @@ export default function ParcelCard({
   return (
     <article className="parcel-card">
       <div className="parcel-card-header">
-        <div>
-          <strong className="tracking-id">{trackingId}</strong>
+        <strong className="tracking-id">{trackingId}</strong>
+        <div className="parcel-badges">
           {serviceType === 'express' && <span className="express-tag">EXPRESS</span>}
+          <span
+            className="status-badge"
+            style={{ backgroundColor: badgeStyle.bg, color: badgeStyle.color }}
+          >
+            {status}
+          </span>
         </div>
-        <span
-          className="status-badge"
-          style={{ backgroundColor: badgeStyle.bg, color: badgeStyle.color }}
-        >
-          {status}
-        </span>
       </div>
 
       <dl className="parcel-details">
