@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { apiRequest } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export default function LoginPage() {
@@ -8,25 +9,36 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
+  const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     setMessage('');
+    setLoading(true);
 
-    // Placeholder session for Phase 4 routing check; Phase 5 wires /api/v1/auth
-    login(
-      {
-        id: 'demo-customer',
-        name: name.trim() || 'Demo Customer',
-        email,
-        role: 'customer',
-      },
-      'demo-token-phase-4'
-    );
-    navigate('/my-parcels');
+    try {
+      if (mode === 'register') {
+        await apiRequest('/auth/register', {
+          method: 'POST',
+          body: { name, email, password, phone },
+        });
+      }
+
+      const data = await apiRequest('/auth/login', {
+        method: 'POST',
+        body: { email, password },
+      });
+
+      login(data.customer, data.token);
+      navigate(data.customer.role === 'agent' ? '/agent' : '/my-parcels');
+    } catch (err) {
+      setMessage(err.message || 'Authentication failed');
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -88,18 +100,32 @@ export default function LoginPage() {
 
         {message && <p className="error-text">{message}</p>}
 
-        <button type="submit" className="btn-primary">
-          {mode === 'login' ? 'Login' : 'Register'}
+        <button type="submit" className="btn-primary" disabled={loading}>
+          {loading ? 'Please wait…' : mode === 'login' ? 'Login' : 'Register'}
         </button>
       </form>
 
       <div className="auth-switch">
         {mode === 'login' ? (
-          <button type="button" className="btn-link" onClick={() => setMode('register')}>
+          <button
+            type="button"
+            className="btn-link"
+            onClick={() => {
+              setMode('register');
+              setMessage('');
+            }}
+          >
             New customer? Create an account
           </button>
         ) : (
-          <button type="button" className="btn-link" onClick={() => setMode('login')}>
+          <button
+            type="button"
+            className="btn-link"
+            onClick={() => {
+              setMode('login');
+              setMessage('');
+            }}
+          >
             Already have an account? Sign in
           </button>
         )}

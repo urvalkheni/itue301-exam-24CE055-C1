@@ -1,16 +1,20 @@
-import { useState } from 'react';
-
-const PLACEHOLDER_HUBS = [
-  { _id: 'hub-anand', name: 'SwiftParcel Anand Central', city: 'Anand', isOperational: true },
-  { _id: 'hub-amd', name: 'SwiftParcel Ahmedabad West', city: 'Ahmedabad', isOperational: true },
-];
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { apiRequest } from '../api/client.js';
+import { useAuth } from '../context/AuthContext.jsx';
 
 export default function BookParcelPage() {
-  const [originHubId, setOriginHubId] = useState(PLACEHOLDER_HUBS[0]._id);
+  const [hubs, setHubs] = useState([]);
+  const [hubsLoading, setHubsLoading] = useState(true);
+  const [originHubId, setOriginHubId] = useState('');
   const [destinationCity, setDestinationCity] = useState('');
   const [weightKg, setWeightKg] = useState('2');
   const [serviceType, setServiceType] = useState('standard');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
   const [bookedTrackingId, setBookedTrackingId] = useState('');
+  const { token, logout } = useAuth();
+  const navigate = useNavigate();
 
   // Derived during render from controlled state (never stored in separate state)
   const parsedWeight = Number(weightKg);
@@ -19,9 +23,63 @@ export default function BookParcelPage() {
       ? Math.round((50 + 20 * parsedWeight) * (serviceType === 'express' ? 1.5 : 1))
       : 0;
 
-  function handleSubmit(e) {
+  useEffect(() => {
+    let active = true;
+    async function loadHubs() {
+      try {
+        const data = await apiRequest('/hubs');
+        if (!active) return;
+        const list = data.hubs || [];
+        setHubs(list);
+        const firstOpen = list.find((h) => h.isOperational) || list[0];
+        if (firstOpen) {
+          setOriginHubId(firstOpen._id);
+        }
+      } catch (err) {
+        if (active) {
+          setError(err.message || 'Unable to load hubs.');
+        }
+      } finally {
+        if (active) {
+          setHubsLoading(false);
+        }
+      }
+    }
+    loadHubs();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleSubmit(e) {
     e.preventDefault();
-    setBookedTrackingId('Preview ready — API connected in Phase 5');
+    setError('');
+    setBookedTrackingId('');
+    setSubmitting(true);
+
+    try {
+      const data = await apiRequest('/parcels', {
+        method: 'POST',
+        token,
+        body: {
+          originHubId,
+          destinationCity,
+          weightKg: Number(weightKg),
+          serviceType,
+        },
+      });
+      setBookedTrackingId(data.parcel.trackingId);
+      setDestinationCity('');
+    } catch (err) {
+      if (err.status === 401) {
+        logout();
+        navigate('/');
+        return;
+      }
+      setError(err.message || 'Unable to book parcel.');
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -30,10 +88,16 @@ export default function BookParcelPage() {
       <form onSubmit={handleSubmit} className="form-stack">
         <label>
           Origin Hub
-          <select value={originHubId} onChange={(e) => setOriginHubId(e.target.value)} required>
-            {PLACEHOLDER_HUBS.map((hub) => (
+          <select
+            value={originHubId}
+            onChange={(e) => setOriginHubId(e.target.value)}
+            required
+            disabled={hubsLoading}
+          >
+            {hubs.length === 0 && <option value="">Loading hubs…</option>}
+            {hubs.map((hub) => (
               <option key={hub._id} value={hub._id}>
-                {hub.name} ({hub.city})
+                {hub.name} ({hub.city}) {hub.isOperational ? '' : '— Closed'}
               </option>
             ))}
           </select>
@@ -75,12 +139,18 @@ export default function BookParcelPage() {
           Estimated charge: <strong>₹{estimatedCharge}</strong>
         </p>
 
-        <button type="submit" className="btn-primary">
-          Book Parcel
+        {error && <p className="error-text">{error}</p>}
+
+        <button type="submit" className="btn-primary" disabled={submitting || !originHubId}>
+          {submitting ? 'Booking…' : 'Book Parcel'}
         </button>
       </form>
 
-      {bookedTrackingId && <p className="success-text">{bookedTrackingId}</p>}
+      {bookedTrackingId && (
+        <p className="success-text">
+          Parcel booked! Tracking ID: <strong>{bookedTrackingId}</strong>
+        </p>
+      )}
     </section>
   );
 }
