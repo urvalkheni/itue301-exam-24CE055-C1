@@ -2,7 +2,7 @@
 
 ## For the next step
 
-**Tell me whether to use local MongoDB or MongoDB Atlas.** Node and npm are available in this workspace. No local `mongod` or `mongosh` command was found on PATH, so for local MongoDB, tell me if you already have an instance running or want local setup included.
+**Tell me whether to use local MongoDB or MongoDB Atlas.** Node, npm, `mongod`, and `mongosh` are available in this workspace.
 
 For Atlas, put your connection string in `backend/.env` locally once that directory exists. The variable is `MONGO_URI`. A fresh database named `swiftparcel_24ce055` is a suitable default. Keep the connection string, JWT secret, and passwords out of chat and Git. The project can generate its own JWT secret and use fictional hub and demo account data.
 

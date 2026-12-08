@@ -39,10 +39,11 @@ VITE_API_URL=http://localhost:5000/api/v1
 
 ## MongoDB & Demo Account Setup
 
-1. Ensure `MONGO_URI` is configured in `backend/.env`.
-2. Seed the three fictional hubs (including one closed hub `SwiftParcel Surat South` with `isOperational: false`):
+1. Ensure local MongoDB (`mongod` on `mongodb://127.0.0.1:27017/swiftparcel_24ce055`) or MongoDB Atlas is running and `MONGO_URI` is configured in `backend/.env`.
+2. Install backend dependencies and seed the three fictional hubs (including one closed hub `SwiftParcel Surat South` with `isOperational: false`):
    ```bash
    cd backend
+   npm install
    npm run seed
    ```
 3. Register a customer via `POST /api/v1/auth/register` (or the UI). Public registration always assigns `role: 'customer'`.

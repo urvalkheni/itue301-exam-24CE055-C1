@@ -33,7 +33,10 @@ router.post('/', authGuard, authorize('customer'), validateParcel, async (req, r
       });
     }
 
-    const hub = await Hub.findById(originHubId);
+    const [hub, customer] = await Promise.all([
+      Hub.findById(originHubId),
+      Customer.findById(req.user.id).select('email').lean(),
+    ]);
     if (!hub || !hub.isOperational) {
       return res.status(400).json({
         success: false,
@@ -55,12 +58,15 @@ router.post('/', authGuard, authorize('customer'), validateParcel, async (req, r
       status: 'booked',
     });
 
-    const customer = await Customer.findById(req.user.id).select('email').lean();
-    parcelEvents.emit('parcel-booked', {
-      trackingId: parcel.trackingId,
-      destinationCity: parcel.destinationCity,
-      email: customer?.email || '',
-    });
+    try {
+      parcelEvents.emit('parcel-booked', {
+        trackingId: parcel.trackingId,
+        destinationCity: parcel.destinationCity,
+        email: customer?.email || '',
+      });
+    } catch (emitErr) {
+      console.error('Failed to emit parcel-booked event:', emitErr.message);
+    }
 
     return res.status(201).json({
       success: true,

@@ -1,5 +1,5 @@
 const express = require('express');
-const bcrypt = require('bcryptjs');
+const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const Customer = require('../models/Customer');
 
@@ -51,14 +51,19 @@ router.post('/login', async (req, res, next) => {
   try {
     const { email, password } = req.body || {};
 
-    if (!email || !password) {
+    if (
+      typeof email !== 'string' ||
+      email.trim().length === 0 ||
+      typeof password !== 'string' ||
+      password.length === 0
+    ) {
       return res.status(400).json({
         success: false,
-        message: 'Email and password are required',
+        message: 'Email and password must be non-empty strings',
       });
     }
 
-    const customer = await Customer.findOne({ email: String(email).toLowerCase().trim() }).select('+password');
+    const customer = await Customer.findOne({ email: email.toLowerCase().trim() }).select('+password');
     if (!customer) {
       return res.status(401).json({
         success: false,

@@ -7,6 +7,7 @@ const authorize = require('../middleware/authorize');
 const router = express.Router();
 const hubCache = new NodeCache({ stdTTL: 60 });
 const HUBS_CACHE_KEY = 'hubs:all';
+let cacheEpoch = 0;
 
 // GET /api/v1/hubs — public hub listing with 60s node-cache
 router.get('/', async (req, res, next) => {
@@ -20,8 +21,11 @@ router.get('/', async (req, res, next) => {
       });
     }
 
+    const readEpoch = cacheEpoch;
     const hubs = await Hub.find().sort({ city: 1, name: 1 }).lean();
-    hubCache.set(HUBS_CACHE_KEY, hubs);
+    if (cacheEpoch === readEpoch) {
+      hubCache.set(HUBS_CACHE_KEY, hubs);
+    }
     res.set('X-Cache', 'MISS');
 
     return res.status(200).json({
@@ -46,6 +50,7 @@ router.patch('/:id', authGuard, authorize('agent'), async (req, res, next) => {
 
     hub.isOperational = !hub.isOperational;
     await hub.save();
+    cacheEpoch += 1;
     hubCache.del(HUBS_CACHE_KEY);
 
     return res.status(200).json({
