@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext.jsx';
 import NavBar from './components/NavBar.jsx';
@@ -5,8 +6,8 @@ import ProtectedRoute from './components/ProtectedRoute.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import BookParcelPage from './pages/BookParcelPage.jsx';
 import MyParcelsPage from './pages/MyParcelsPage.jsx';
-// Kept eager in Phase 4 so Phase 5 can measure the baseline bundle size
-import AgentPanel from './pages/AgentPanel.jsx';
+
+const AgentPanel = lazy(() => import('./pages/AgentPanel.jsx'));
 
 export default function App() {
   return (
@@ -35,7 +36,9 @@ export default function App() {
             path="/agent"
             element={
               <ProtectedRoute requiredRole="agent">
-                <AgentPanel />
+                <Suspense fallback={<p className="muted">Loading agent tools…</p>}>
+                  <AgentPanel />
+                </Suspense>
               </ProtectedRoute>
             }
           />
