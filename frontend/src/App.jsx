@@ -1,13 +1,46 @@
-export default function App() {
-  const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
+import { Route, Routes } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext.jsx';
+import NavBar from './components/NavBar.jsx';
+import ProtectedRoute from './components/ProtectedRoute.jsx';
+import LoginPage from './pages/LoginPage.jsx';
+import BookParcelPage from './pages/BookParcelPage.jsx';
+import MyParcelsPage from './pages/MyParcelsPage.jsx';
+// Kept eager in Phase 4 so Phase 5 can measure the baseline bundle size
+import AgentPanel from './pages/AgentPanel.jsx';
 
+export default function App() {
   return (
-    <main style={{ maxWidth: 720, margin: '2rem auto', fontFamily: 'system-ui, sans-serif', padding: '0 1rem' }}>
-      <h1>SwiftParcel</h1>
-      <p>Courier Booking &amp; Tracking System (ITUE301 Set A — 24CE055)</p>
-      <p>
-        Configured API Base URL: <code>{apiUrl}</code>
-      </p>
-    </main>
+    <AuthProvider>
+      <NavBar />
+      <main className="container">
+        <Routes>
+          <Route path="/" element={<LoginPage />} />
+          <Route
+            path="/book"
+            element={
+              <ProtectedRoute>
+                <BookParcelPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/my-parcels"
+            element={
+              <ProtectedRoute>
+                <MyParcelsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/agent"
+            element={
+              <ProtectedRoute requiredRole="agent">
+                <AgentPanel />
+              </ProtectedRoute>
+            }
+          />
+        </Routes>
+      </main>
+    </AuthProvider>
   );
 }
